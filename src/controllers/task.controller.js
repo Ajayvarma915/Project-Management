@@ -8,6 +8,30 @@ import ApiResponse from "../utils/api-response.js";
 import Apierror from "../utils/api-error.js";
 import mongoose from "mongoose";
 import { UserRolesEnum } from "../utils/constants.js";
+import { publicBaseUrl } from "../utils/public-url.js";
+
+const toAttachments=(req)=>(req.files || []).map((file)=>({
+    url:`${publicBaseUrl(req)}/images/${file.filename}`,
+    name:file.originalname,
+    mimetype:file.mimetype,
+    size:file.size
+}))
+
+const assertProjectMember=async (projectId,userId)=>{
+    const member=mongoose.isValidObjectId(userId) && await ProjectMember.exists({project:projectId,user:userId})
+    if(!member){
+        throw new Apierror(400,"Tasks can only be assigned to a member of this project")
+    }
+}
+
+//a subtask is reachable only through the project that owns its task
+const findProjectSubTask=async (projectId,subTaskId)=>{
+    const subTask=await SubTask.findById(subTaskId)
+    if(!subTask || !(await Task.exists({_id:subTask.task,project:projectId}))){
+        throw new Apierror(404,"subTask not found")
+    }
+    return subTask
+}
 
 const getTasks=asyncHandler(async(req,res)=>{
     const {projectId}=req.params;
@@ -22,7 +46,7 @@ const getTasks=asyncHandler(async(req,res)=>{
         project:new mongoose.Types.ObjectId(projectId)
     }).populate("assignedTo","avatar username fullName");
 
-    return res.status(200).json(new ApiResponse(201,tasks,"tasks fetched successfully"));
+    return res.status(200).json(new ApiResponse(200,tasks,"tasks fetched successfully"));
 })
 
 const createTask=asyncHandler(async(req,res)=>{
@@ -35,15 +59,11 @@ const createTask=asyncHandler(async(req,res)=>{
         throw new Apierror(404,"Project not found");
     }
 
-    const files=req.files ||[]
+    if(assignedTo){
+        await assertProjectMember(projectId,assignedTo)
+    }
 
-    const attachments=files.map((file)=>{
-        return {
-            url:`${process.env.SERVER_URL}/images/${file.originalname}`,
-            mimetype:file.mimetype,
-            size:file.size
-        }
-    })
+    const attachments=toAttachments(req)
 
     const task=await Task.create({
         title,
@@ -54,16 +74,16 @@ const createTask=asyncHandler(async(req,res)=>{
         attachments,
     })
 
-    return res.status(200).json(new ApiResponse(201,task,"task created successfully"));
+    return res.status(201).json(new ApiResponse(201,task,"task created successfully"));
 })
 
 const getTaskById=asyncHandler(async(req,res)=>{
-    const {taskId}=req.params;
+    const {taskId,projectId}=req.params;
     const task=await Task.aggregate([
         {
             $match:{
                 _id:new mongoose.Types.ObjectId(taskId),
-                
+                project:new mongoose.Types.ObjectId(projectId),
             }
         },
         {
@@ -136,24 +156,20 @@ const getTaskById=asyncHandler(async(req,res)=>{
 })
 
 const updateTask=asyncHandler(async(req,res)=>{
-    const {taskId}=req.params;
+    const {taskId,projectId}=req.params;
     const {title,description,status,assignedTo}=req.body;
 
-    const task=await Task.findById(taskId);
+    const task=await Task.findOne({_id:taskId,project:projectId});
     if(!task){
         throw new Apierror(404,"task not found")
     }
 
-    let attachments=task.attachments;
-    const files=req.files || [];
-
-    if(files.length>0){
-        attachments=files.map((file)=>({
-            url:`${process.env.SERVER_URL}/images/${file.originalname}`,
-            mimetype:file.mimetype,
-            size:file.size,
-        }))
+    if(assignedTo){
+        await assertProjectMember(projectId,assignedTo)
     }
+
+    //new files replace the old ones; without files the old ones stay
+    const attachments=req.files?.length ? toAttachments(req) : task.attachments;
 
     task.title=title?? task.title;
     task.description=description ?? task.description;
@@ -167,8 +183,8 @@ const updateTask=asyncHandler(async(req,res)=>{
 })
 
 const deleteTask=asyncHandler(async(req,res)=>{
-    const {taskId}=req.params;
-    const task=await Task.findById(taskId);
+    const {taskId,projectId}=req.params;
+    const task=await Task.findOne({_id:taskId,project:projectId});
 
     if(!task){
         throw new Apierror(404,"task not found")
@@ -181,10 +197,10 @@ const deleteTask=asyncHandler(async(req,res)=>{
 })
 
 const createSubTask=asyncHandler(async(req,res)=>{
-    const {taskId}=req.params;
+    const {taskId,projectId}=req.params;
     const {title}=req.body;
 
-    const task=await Task.findById(taskId);
+    const task=await Task.findOne({_id:taskId,project:projectId});
     if(!task){
         throw new Apierror(404,"task not found");
     }
@@ -199,13 +215,13 @@ const createSubTask=asyncHandler(async(req,res)=>{
 })
 
 const updateSubTask=asyncHandler(async(req,res)=>{
-    const {subTaskId} =req.params;
+    const {subTaskId,projectId} =req.params;
     const {title,isCompleted}=req.body;
 
-    const subTask=await SubTask.findById(subTaskId);
+    const subTask=await findProjectSubTask(projectId,subTaskId);
 
-    if(!subTask){
-        throw new Apierror(404,"subTask not found");
+    if(req.user.role===UserRolesEnum.MEMBER && title!==undefined){
+        throw new Apierror(403,"Members can only mark a subtask as complete or not")
     }
 
     subTask.title=title ?? subTask.title;
@@ -217,14 +233,11 @@ const updateSubTask=asyncHandler(async(req,res)=>{
 })
 
 const deleteSubTask=asyncHandler(async(req,res)=>{
-    const {subTaskId}=req.params;
-    
-    const subTask=await subTask.findById(subTaskId);
-    if(!subTask){
-        throw new Apierror(404, "subTask not found");
-    }
+    const {subTaskId,projectId}=req.params;
 
-    await subTask.findByIdAndDelete(subTaskId);
+    const subTask=await findProjectSubTask(projectId,subTaskId);
+
+    await SubTask.findByIdAndDelete(subTask._id);
 
     return res.status(200).json(new ApiResponse(200,null,"subTask deleted Successfully"))
 })

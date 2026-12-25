@@ -63,6 +63,9 @@ const userSchema=new Schema(
     }
 )
 
+//fields that must never be sent to a client
+export const PRIVATE_USER_FIELDS="-password -refreshToken -emailVerificationToken -emailVerificationExpiry -forgotPasswordToken -forgotPasswordExpiry"
+
 userSchema.pre('save',async function() {
     if(!this.isModified("password")) return;
     this.password=await bcrypt.hash(this.password,10);

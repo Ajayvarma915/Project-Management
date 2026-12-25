@@ -6,24 +6,27 @@ const sendEmail=async (options)=>{
         theme:"default",
         product:{
             name:"Task Manager",
-            link:"https://taskmanagerlink.com",
+            link:process.env.SERVER_URL || "https://taskmanagerlink.com",
         },
     })
 
     const emailTextual=mailGenerator.generatePlaintext(options.mailgenContent);
     const emailHtml=mailGenerator.generate(options.mailgenContent);
 
+    //set SMTP_* to a real provider to reach real inboxes; MAILTRAP_* is a test inbox
+    const port=Number(process.env.SMTP_PORT || process.env.MAILTRAP_SMTP_PORT)
     const transporter=nodeMailer.createTransport({
-        host:process.env.MAILTRAP_SMTP_HOST,
-        port:process.env.MAILTRAP_SMTP_PORT,
+        host:process.env.SMTP_HOST || process.env.MAILTRAP_SMTP_HOST,
+        port,
+        secure:port===465,
         auth:{
-            user:process.env.MAILTRAP_SMTP_USER,
-            pass:process.env.MAILTRAP_SMTP_PASS
+            user:process.env.SMTP_USER || process.env.MAILTRAP_SMTP_USER,
+            pass:process.env.SMTP_PASS || process.env.MAILTRAP_SMTP_PASS
         }
     })
 
     const mail={
-        from:"mail.taskmanager@example.com",
+        from:process.env.MAIL_FROM || "mail.taskmanager@example.com",
         to:options.email,
         subject:options.subject,
         text:emailTextual,
@@ -32,9 +35,11 @@ const sendEmail=async (options)=>{
 
     try {
         await transporter.sendMail(mail)
+        return true
     } catch (error) {
         console.error("Email service Failed.This might happen because of the credential.Make sure all the MailTrap credentials were correct")
         console.error("Error: ",error)
+        return false
     }
 }
 

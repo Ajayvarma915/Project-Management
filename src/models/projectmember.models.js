@@ -24,4 +24,7 @@ const projectMemberSchema=new Schema(
     }
 )
 
+//a user can be in a project only once
+projectMemberSchema.index({project:1,user:1},{unique:true});
+
 export const ProjectMember=mongoose.model("ProjectMember",projectMemberSchema);

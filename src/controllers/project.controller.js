@@ -1,11 +1,23 @@
 import { User } from "../models/user.models.js";
 import { Project } from "../models/project.models.js";
 import { ProjectMember } from "../models/projectmember.models.js";
+import { Task } from "../models/task.models.js";
+import { SubTask } from "../models/subtask.models.js";
+import { ProjectNote } from "../models/note.models.js";
 import asyncHandler from "../utils/async-handler.js";
 import ApiResponse from "../utils/api-response.js";
 import Apierror from "../utils/api-error.js";
 import mongoose from "mongoose";
-import { UserRolesEnum } from "../utils/constants.js";
+import { AvailableUserRole, UserRolesEnum } from "../utils/constants.js";
+
+//a project must always keep at least one admin
+const assertNotLastAdmin=async (member)=>{
+    if(member.role!==UserRolesEnum.ADMIN) return;
+    const admins=await ProjectMember.countDocuments({project:member.project,role:UserRolesEnum.ADMIN})
+    if(admins<=1){
+        throw new Apierror(400,"A project must keep at least one admin")
+    }
+}
 
 const getProjects=asyncHandler(async (req,res)=> {
     const projects=await ProjectMember.aggregate([
@@ -19,7 +31,7 @@ const getProjects=asyncHandler(async (req,res)=> {
                 from:'projects',        // Directly looks into the database, not the schema 
                 localField:'project',
                 foreignField:'_id',
-                as:'projects',
+                as:'project',
                 pipeline:[
                     {
                         $lookup:{
@@ -100,7 +112,7 @@ const updateProject=asyncHandler(async (req,res)=> {
             name,
             description,
         },
-        {new:true}
+        {returnDocument:'after'}
     )
 
     if(!project){
@@ -118,7 +130,16 @@ const deleteProject=asyncHandler(async (req,res)=> {
     if(!project){
         throw new Apierror(404,"Project not found!!!");
     }
-    
+
+    //remove everything that belonged to the project
+    const taskIds=await Task.find({project:projectId}).distinct("_id");
+    await Promise.all([
+        SubTask.deleteMany({task:{$in:taskIds}}),
+        Task.deleteMany({project:projectId}),
+        ProjectNote.deleteMany({project:projectId}),
+        ProjectMember.deleteMany({project:projectId}),
+    ]);
+
     return res.status(200).json(new ApiResponse(200,project,"Project Deleted Successfully.")); 
 })
 
@@ -131,22 +152,25 @@ const addMembersToProject=asyncHandler(async (req,res)=> {
         throw new Apierror(404,"User does not exists");
     }
 
-    const project=await ProjectMember.findByIdAndUpdate(
+    const filter={
+        user:new mongoose.Types.ObjectId(user._id),
+        project:new mongoose.Types.ObjectId(projectId)
+    }
+
+    const existing=await ProjectMember.findOne(filter)
+    if(existing && role!==existing.role){
+        await assertNotLastAdmin(existing)
+    }
+
+    const member=await ProjectMember.findOneAndUpdate(
+        filter,
+        {role},
         {
-            user:new mongoose.Types.ObjectId(user._id),
-            project:new mongoose.Types.ObjectId(projectId)
-        },
-        {
-            user:new mongoose.Types.ObjectId(user._id),
-            project:new mongoose.Types.ObjectId(projectId),
-            role:role
-        },
-        {
-            new:true,
+            returnDocument:'after',
             upsert:true   //creates a document if it doesn't exists
         }
     )
-    return res.status(201).json(new ApiResponse(201,"Project Member added successfully"))
+    return res.status(201).json(new ApiResponse(201,member,"Project Member added successfully"))
 })
 
 const getProjectMembers=asyncHandler(async (req,res)=> {
@@ -220,13 +244,17 @@ const updateMemberRole=asyncHandler(async (req,res)=> {
         throw new Apierror(400,"Project member not found");
     }
     
-    projectMember= await projectMember.findByIdAndUpdate(
+    if(newRole!==projectMember.role){
+        await assertNotLastAdmin(projectMember)
+    }
+
+    projectMember= await ProjectMember.findByIdAndUpdate(
         projectMember._id,
         {
             role:newRole,
         },
         {
-            new:true
+            returnDocument:'after'
         }
     )
     if(!projectMember){
@@ -248,7 +276,9 @@ const deleteMember=asyncHandler(async (req,res)=> {
         throw new Apierror(400,"Project member not found");
     }
     
-    projectMember= await projectMember.findByIdAndDelete(
+    await assertNotLastAdmin(projectMember)
+
+    projectMember= await ProjectMember.findByIdAndDelete(
         projectMember._id,
     )
 

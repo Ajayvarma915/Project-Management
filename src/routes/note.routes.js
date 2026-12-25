@@ -16,8 +16,8 @@ const VIEW_ROLES = [
 ]
 
 
-router.route('/:projectId').get(validateProjectPermission(VIEW_ROLES),getProjectNote).post(validateProjectPermission([UserRolesEnum.ADMIN,UserRolesEnum.PROJECT_ADMIN]),createProjectNoteValidator(),validate,createNote);
+router.route('/:projectId').get(validateProjectPermission(VIEW_ROLES),getProjectNote).post(validateProjectPermission([UserRolesEnum.ADMIN]),createProjectNoteValidator(),validate,createNote);
 
-router.route('/:projectId/n/:noteId').get(validateProjectPermission(VIEW_ROLES),getNoteDetails).put(validateProjectPermission([UserRolesEnum.ADMIN,UserRolesEnum.PROJECT_ADMIN]),createProjectNoteValidator(),validate,updateNote).delete(validateProjectPermission([UserRolesEnum.ADMIN]),deleteNote);
+router.route('/:projectId/n/:noteId').get(validateProjectPermission(VIEW_ROLES),getNoteDetails).put(validateProjectPermission([UserRolesEnum.ADMIN]),createProjectNoteValidator(),validate,updateNote).delete(validateProjectPermission([UserRolesEnum.ADMIN]),deleteNote);
 
 export default router;

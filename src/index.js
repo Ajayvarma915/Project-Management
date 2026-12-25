@@ -1,11 +1,6 @@
-import dotenv from 'dotenv'
-import path from 'path'
+import 'dotenv/config'   // must stay first: app.js reads CORS_ORIGIN as soon as it is imported
 import app from './app.js'
 import connectDB from './db/index.js'
-
-dotenv.config({
-    path:path.resolve("./.env")
-});
 
 const port=process.env.PORT || 3000;
 
@@ -20,5 +15,3 @@ connectDB()
   console.log("MongoDB Connection error",err);
   process.exit(1)
 })
-
-

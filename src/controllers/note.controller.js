@@ -37,9 +37,9 @@ const createNote=asyncHandler(async(req,res)=>{
 })
 
 const getNoteDetails=asyncHandler(async(req,res)=>{
-    const {noteId}=req.params;
+    const {noteId,projectId}=req.params;
 
-    const note=await ProjectNote.findById(noteId).populate("createdBy","username fullName avatar");
+    const note=await ProjectNote.findOne({_id:noteId,project:projectId}).populate("createdBy","username fullName avatar");
 
     if(!note){
         throw new Apierror(404,"note does not exists");
@@ -49,9 +49,9 @@ const getNoteDetails=asyncHandler(async(req,res)=>{
 })
 
 const updateNote=asyncHandler(async(req,res)=>{
-    const {noteId}=req.params;
+    const {noteId,projectId}=req.params;
     const {content}=req.body;
-    const note=await ProjectNote.findById(noteId);
+    const note=await ProjectNote.findOne({_id:noteId,project:projectId});
 
     if(!note){
         throw new Apierror(404,"note not found");
@@ -64,9 +64,9 @@ const updateNote=asyncHandler(async(req,res)=>{
 })
 
 const deleteNote=asyncHandler(async(req,res)=>{
-    const {noteId}=req.params;
+    const {noteId,projectId}=req.params;
 
-    const note=await ProjectNote.findById(noteId);
+    const note=await ProjectNote.findOne({_id:noteId,project:projectId});
 
     if(!note){
         throw new Apierror(404,"note not found");

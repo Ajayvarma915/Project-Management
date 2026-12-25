@@ -18,12 +18,11 @@ const userRegisterValidator=()=>{
             .isLength({min:3})
             .withMessage("username must be 3 characters long."),
         body('password')
-            .trim()
             .notEmpty()
             .withMessage("password is required")
             .isStrongPassword()
             .withMessage("password is not strong enough"),
-        body('fullname')
+        body(['fullName','fullname'])
             .optional()
             .trim(),
     ]
@@ -50,7 +49,6 @@ const loginValidator=()=>{
             "Please provide either a valid email or a valid username."
         ),
         body('password')
-        .trim()
         .notEmpty()
         .withMessage('password is required'),
     ]
@@ -64,6 +62,8 @@ const userChangeCurrentPasswordValidator=()=>{
         body("newPassword")
             .notEmpty()
             .withMessage("new password is required")
+            .isStrongPassword()
+            .withMessage("password is not strong enough")
     ]
 }
 
@@ -82,6 +82,8 @@ const userResetForgotPassword=()=>{
         body("newPassword")
             .notEmpty()
             .withMessage("Password is required")
+            .isStrongPassword()
+            .withMessage("password is not strong enough")
     ]
 }
 

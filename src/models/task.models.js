@@ -30,6 +30,7 @@ const taskSchema=new Schema(
         attachments:{
             type:[{
                 url:String,
+                name:String,
                 mimetype:String,
                 size:Number
             }],
