@@ -1,6 +1,7 @@
 import express from 'express'
 import cors from 'cors'
 import cookieParser from 'cookie-parser';
+import { about, landingPage } from './landing.js'
 import { errorHandler } from './middlewares/error.middleware.js'
 import { publicDir } from './middlewares/multer.middleware.js'
 
@@ -48,14 +49,11 @@ app.use('/api/v1/tasks',taskRouter);
 app.use('/api/v1/notes/',noteRouter);
 
 //what someone sees on opening the server's address
-app.get('/',(req,res)=>res.json({
-  name:'Project Camp API',
-  description:'Backend for team project management: accounts with email verification, projects, members with three roles, tasks, subtasks and notes',
-  status:'running',
-  healthCheck:'/api/v1/healthcheck',
-  routes:['auth','projects','tasks','notes'].map((name)=>`/api/v1/${name}`),
-  source:'https://github.com/Ajayvarma915/Project-Management'
-}))
+app.get('/',(req,res)=>{
+  res.vary('Accept')
+  if(req.accepts(['json','html'])==='html') return res.type('html').send(landingPage)
+  res.json(about)
+})
 
 //anything else is a JSON 404, like every other error
 app.use((req,res)=>res.status(404).json({statusCode:404,data:null,message:`No route for ${req.method} ${req.path}`,success:false,errors:[]}))

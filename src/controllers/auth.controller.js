@@ -118,13 +118,13 @@ const getCurrentUser=asyncHandler(async (req,res)=>{
 })
 
 const verifyEmail=asyncHandler(async (req,res)=>{
-    const {verficationToken}=req.params;
+    const {verificationToken}=req.params;
 
-    if(!verficationToken){
+    if(!verificationToken){
         throw new Apierror(400,"Email verification token is missing");
     }
 
-    let hashedToken=crypto.createHash('sha256').update(verficationToken).digest('hex');
+    let hashedToken=crypto.createHash('sha256').update(verificationToken).digest('hex');
 
     const user=await User.findOne({
         emailVerificationToken:hashedToken,

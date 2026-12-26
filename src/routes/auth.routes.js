@@ -9,7 +9,7 @@ const router=Router();
 //unsecured routes  
 router.route('/register').post(userRegisterValidator(),validate,registerUser);
 router.route('/login').post(loginValidator(),validate,loginUser);
-router.route('/verify-email/:verficationToken').get(verifyEmail);
+router.route('/verify-email/:verificationToken').get(verifyEmail);
 router.route('/refresh-token').post(refreshExistingRefreshToken);
 router.route('/forgot-password').post(userForgotPasswordValidator(),validate,forgotPasswordRequest);
 router.route('/reset-password/:resetToken').post(userResetForgotPassword(),validate,resetForgotPassword);
